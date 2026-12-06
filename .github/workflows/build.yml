@@ -1,0 +1,98 @@
+name: Збірка Облік
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Опублікувати оновлення для всіх (інакше — лише перевірна збірка)"
+        type: boolean
+        default: false
+      notes:
+        description: "Що нового (коротко)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Розпакувати код
+        run: |
+          mkdir build-src
+          unzip -q src.zip -d build-src
+
+      - name: Ключ підпису (із секретів)
+        env:
+          KS_B64: ${{ secrets.OBLIK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "Немає секрету OBLIK_KEYSTORE_B64"; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/oblik.jks"
+
+      - name: Зібрати APK
+        working-directory: build-src
+        env:
+          OBLIK_KEYSTORE: ${{ runner.temp }}/oblik.jks
+          OBLIK_KS_PASS: ${{ secrets.OBLIK_KS_PASS }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Oblik.apk"
+          rm -f "$RUNNER_TEMP/oblik.jks"
+
+      - name: Перевірити підпис (має бути наш ключ)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs Oblik.apk | tee cert.txt
+          grep -qi "3628405e2943ae24b69d77191a5945aebbf88ce5" cert.txt
+
+      - name: Версія
+        id: v
+        run: |
+          CODE=$(grep -oP 'versionCode \K[0-9]+' build-src/app/build.gradle)
+          NAME=$(grep -oP "versionName '\K[^']+" build-src/app/build.gradle)
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Версія $NAME ($CODE)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Oblik-${{ steps.v.outputs.name }}
+          path: Oblik.apk
+
+      - name: Опублікувати оновлення
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.v.outputs.code }}
+          NAME: ${{ steps.v.outputs.name }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          CUR=$(python3 -c "import json;print(json.load(open('version.json'))['versionCode'])")
+          if [ "$CODE" -le "$CUR" ]; then echo "versionCode $CODE не більший за поточний $CUR — підніміть версію"; exit 1; fi
+          gh release create "v$NAME" Oblik.apk --title "Облік $NAME" --notes "${NOTES:-Оновлення}"
+          python3 - <<'PY'
+          import json, os
+          d = {"versionCode": int(os.environ["CODE"]), "versionName": os.environ["NAME"],
+               "apk": "https://github.com/TipaProgramistik/oblik/releases/latest/download/Oblik.apk",
+               "notes": os.environ.get("NOTES") or "Оновлення"}
+          json.dump(d, open("version.json", "w"), ensure_ascii=False)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git commit -m "Версія $NAME"
+          git push
