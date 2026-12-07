@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Облік на iPhone — як додати іконку</title>
+<style>
+/* VOICE: коротка польова інструкція — чітко, без зайвого.
+   IDEA: картки-кроки, як у польовому довіднику; кожен крок — екран iPhone з позначкою, куди тиснути.
+   PICTURE: схематичні екрани Safari з пульсуючим колом на потрібній кнопці.
+   COLOUR and TYPE: олива й хакі програми «Облік» на темному тлі; системний шрифт.
+   LAYOUT: одна колонка на телефоні, дві на широкому екрані. */
+:root{color-scheme:dark;--bg:#16180f;--panel:#22251a;--panel2:#2b2f20;--line:#3a3f2b;--olive:#4b5320;--olive2:#5f6a2a;--khaki:#c3b98f;--text:#e3dfc8;--muted:#9a9780;--tap:#e0b43a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:8px 0 22px;border-bottom:1px solid var(--line)}
+.hero h1{font-size:clamp(28px,6vw,42px);line-height:1.08;margin:0 0 10px;color:var(--khaki);text-wrap:balance}
+.hero p{margin:0 0 8px;color:var(--muted);max-width:60ch}
+.url{display:inline-block;margin-top:6px;padding:10px 14px;border:1px dashed var(--khaki);border-radius:10px;background:#0f110a;font:600 15px/1.3 ui-monospace,Menlo,monospace;color:var(--khaki);word-break:break-all;user-select:all;-webkit-user-select:all}
+.copy{margin-left:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--olive2);background:var(--olive);color:var(--text);font:600 15px/1 inherit;cursor:pointer;vertical-align:middle}
+.copy:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.icon{width:96px;height:96px;border-radius:22px;box-shadow:0 6px 18px #000a}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero .icon{order:-1;width:72px;height:72px;border-radius:17px}.copy{margin:8px 0 0}}
+.note{margin:16px 0 0;padding:12px 14px;background:var(--panel);border-left:4px solid var(--tap);border-radius:8px;font-size:14px;color:var(--muted)}
+.note b{color:var(--text)}
+</style>
+<header class="hero">
+  <div>
+    <h1>«Облік» на iPhone: іконка на головному екрані</h1>
+    <p>Займе хвилину. Після цього «Облік» відкривається з іконки, як звичайна програма, і працює з тією самою базою, що й Android.</p>
+    <div><span class="url" id="url">tipaprogramistik.github.io/oblik/app/</span><button class="copy" id="cp" type="button">Копіювати адресу</button></div>
+  </div>
+  <svg class="icon" viewBox="0 0 100 100" aria-label="Іконка «Облік»"><defs><linearGradient id="ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5320"/><stop offset="1" stop-color="#2b2f20"/></linearGradient></defs><rect width="100" height="100" fill="url(#ig)"/><rect x="22" y="40" width="34" height="30" rx="2" fill="#9c7f4c" stroke="#5b4626" stroke-width="1.5"/><rect x="36" y="40" width="6" height="30" fill="#c8ad73"/><rect x="50" y="48" width="30" height="22" rx="2" fill="#55602f" stroke="#2f3418" stroke-width="1.5"/><path d="M50 59h30" stroke="#2f3418" stroke-width="1.2"/><rect x="30" y="22" width="26" height="18" rx="2" fill="#a88a55" stroke="#5b4626" stroke-width="1.5"/><rect x="40" y="22" width="5" height="18" fill="#c8ad73"/><text x="50" y="88" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="12" letter-spacing="1.5" fill="#e3dfc8">ОБЛІК</text></svg>
+</header>
+<p class="note"><b>Лише Safari.</b> Відкривайте адресу саме в Safari (синій компас). Малюнки нижче схематичні: на вашому iPhone кнопки можуть виглядати трохи інакше, але розташовані так само.</p>
+
+<style>
+.ver{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 6px}
+.ver button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:600 15px/1 inherit;cursor:pointer}
+.ver button[aria-pressed=true]{background:var(--olive);border-color:var(--olive2);color:var(--text)}
+.ver button:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.hint{font-size:14px;color:var(--muted);margin:4px 0 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px;padding:0;list-style:none;counter-reset:s}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;counter-increment:s}
+.step h2{margin:0;font-size:19px;line-height:1.25;display:flex;gap:10px;align-items:baseline}
+.step h2::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--olive);border:1px solid var(--khaki);color:var(--text);font-size:15px;display:inline-grid;place-items:center;transform:translateY(-2px)}
+.step p{margin:0;color:var(--muted);font-size:15px}
+.step p b{color:var(--text)}
+.phone{width:min(100%,250px);height:auto;align-self:center;display:block}
+.tap{fill:none;stroke:var(--tap);stroke-width:3;animation:pulse 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.tapdot{fill:var(--tap);opacity:.35}
+@keyframes pulse{0%{transform:scale(.8);opacity:1}100%{transform:scale(1.45);opacity:0}}
+[hidden]{display:none!important}
+</style>
+<div class="ver" role="group" aria-label="Версія iOS">
+  <button type="button" data-v="26" aria-pressed="true">iOS 26 (нова)</button>
+  <button type="button" data-v="18" aria-pressed="false">iOS 18 і старші</button>
+</div>
+<p class="hint">Не знаєте версію? Налаштування → Загальні → Про пристрій → «Версія iOS». Якщо внизу Safari немає квадрата зі стрілкою, а є «•••», — у вас iOS 26.</p>
+
+<!-- ================= iOS 26 ================= -->
+<ol class="steps" id="v26">
+  <li class="step">
+    <h2>Відкрийте адресу в Safari</h2>
+    <p>Вставте <b>tipaprogramistik.github.io/oblik/app/</b> в адресний рядок і відкрийте. З'явиться екран «Вхід до обліку».</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Safari з відкритою сторінкою Облік">
+      <use href="#frame"/>
+      <use href="#appscreen"/>
+      <rect x="22" y="430" width="206" height="38" rx="19" fill="#2c2c2e"/>
+      <text x="125" y="454" text-anchor="middle" font-size="12" fill="#ddd" font-family="sans-serif">tipaprogramistik.github.io</text>
+      <circle cx="40" cy="449" r="4" fill="#888"/><circle cx="212" cy="449" r="2.3" fill="#ccc"/><circle cx="205" cy="449" r="2.3" fill="#ccc"/><circle cx="219" cy="449" r="2.3" fill="#ccc"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Натисніть «•••» внизу</h2>
+    <p>У нижній панелі Safari натисніть кнопку з <b>трьома крапками</b>. Відкриється меню.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Кнопка з трьома крапками внизу Safari">
+      <use href="#frame"/><use href="#appscreen"/>
+      <rect x="22" y="430" width="206" height="38" rx="19" fill="#2c2c2e"/>
+      <text x="118" y="454" text-anchor="middle" font-size="12" fill="#ddd" font-family="sans-serif">tipaprogramistik.git…</text>
+      <circle cx="205" cy="449" r="2.3" fill="#fff"/><circle cx="212" cy="449" r="2.3" fill="#fff"/><circle cx="219" cy="449" r="2.3" fill="#fff"/>
+      <circle class="tapdot" cx="212" cy="449" r="16"/><circle class="tap" cx="212" cy="449" r="18"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Виберіть «Поділитися»</h2>
+    <p>У меню натисніть <b>«Поділитися»</b> (квадрат зі стрілкою вгору).</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Меню Safari з пунктом Поділитися">
+      <use href="#frame"/><use href="#appscreen"/><rect x="12" y="12" width="226" height="476" rx="30" fill="#000" opacity=".45"/>
+      <rect x="62" y="262" width="166" height="160" rx="16" fill="#2c2c2e"/>
+      <g font-family="sans-serif" font-size="13" fill="#eee">
+        <use href="#shareic" x="74" y="276"/><text x="102" y="291">Поділитися</text>
+        <path d="M70 307h150" stroke="#444"/>
+        <rect x="76" y="320" width="14" height="12" rx="2" fill="none" stroke="#bbb" stroke-width="1.6"/><text x="102" y="331" fill="#bbb">Додати закладку</text>
+        <path d="M70 347h150" stroke="#444"/>
+        <rect x="76" y="360" width="14" height="12" rx="3" fill="none" stroke="#bbb" stroke-width="1.6"/><text x="102" y="371" fill="#bbb">Нова вкладка</text>
+        <path d="M70 387h150" stroke="#444"/>
+        <circle cx="83" cy="405" r="6" fill="none" stroke="#bbb" stroke-width="1.6"/><text x="102" y="410" fill="#bbb">Інше…</text>
+      </g>
+      <rect class="tapdot" x="64" y="266" width="162" height="38" rx="10"/><rect class="tap" x="64" y="266" width="162" height="38" rx="10"/>
+      <rect x="22" y="430" width="206" height="38" rx="19" fill="#2c2c2e"/>
+      <circle cx="205" cy="449" r="2.3" fill="#fff"/><circle cx="212" cy="449" r="2.3" fill="#fff"/><circle cx="219" cy="449" r="2.3" fill="#fff"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Прокрутіть і натисніть «На екран „Додому“»</h2>
+    <p>Внизу відкриється панель. Прокрутіть список дій <b>донизу</b> і натисніть <b>«На екран „Додому“»</b> (квадрат із плюсом).</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Панель Поділитися з пунктом На екран Додому">
+      <use href="#frame"/><use href="#sheet"/>
+      <rect class="tapdot" x="26" y="380" width="198" height="38" rx="8"/><rect class="tap" x="26" y="380" width="198" height="38" rx="8"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Увімкніть «як вебпрограму» і натисніть «Додати»</h2>
+    <p>Назва — <b>«Облік»</b>. Перемикач <b>«Відкривати як вебпрограму»</b> має бути зеленим (увімкненим). Потім <b>«Додати»</b> вгорі праворуч.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Вікно додавання на екран Додому">
+      <use href="#frame"/>
+      <rect x="12" y="12" width="226" height="476" rx="30" fill="#1c1c1e"/>
+      <g font-family="sans-serif">
+        <text x="28" y="66" font-size="12" fill="#8ab4ff">Скасувати</text>
+        <text x="222" y="66" font-size="12" font-weight="700" fill="#8ab4ff" text-anchor="end">Додати</text>
+        <text x="125" y="86" font-size="11.5" font-weight="700" fill="#eee" text-anchor="middle">На екран «Додому»</text>
+        <rect x="24" y="100" width="202" height="76" rx="12" fill="#2c2c2e"/>
+        <use href="#minicon" x="34" y="112"/>
+        <text x="96" y="134" font-size="15" fill="#fff">Облік</text>
+        <path d="M96 142h118" stroke="#555"/>
+        <text x="96" y="160" font-size="9.5" fill="#999">tipaprogramistik.github.io</text>
+        <rect x="24" y="190" width="202" height="44" rx="12" fill="#2c2c2e"/>
+        <text x="36" y="216" font-size="11" fill="#eee">Відкривати як вебпрограму</text>
+        <rect x="186" y="202" width="32" height="20" rx="10" fill="#34c759"/><circle cx="208" cy="212" r="8" fill="#fff"/>
+      </g>
+      <circle class="tapdot" cx="202" cy="212" r="16"/><circle class="tap" cx="202" cy="212" r="18"/>
+      <circle class="tapdot" cx="203" cy="62" r="15"/><circle class="tap" cx="203" cy="62" r="18"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Готово — відкривайте з іконки</h2>
+    <p>На головному екрані з'явилась іконка <b>«Облік»</b>. Відкривайте програму з неї й натисніть <b>«Увійти через Google»</b>. Далі — як на Android: «Я командир» або «Я з екіпажу».</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Головний екран з іконкою Облік">
+      <use href="#frame"/><use href="#home"/>
+      <circle class="tap" cx="154" cy="218" r="28"/>
+    </svg>
+  </li>
+</ol>
+
+<!-- ================= iOS 18 і старші ================= -->
+<ol class="steps" id="v18" hidden>
+  <li class="step">
+    <h2>Відкрийте адресу в Safari</h2>
+    <p>Вставте <b>tipaprogramistik.github.io/oblik/app/</b> в адресний рядок і відкрийте.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Safari з відкритою сторінкою Облік">
+      <use href="#frame"/><use href="#appscreen"/><use href="#bar18"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Натисніть «Поділитися» внизу посередині</h2>
+    <p>Кнопка <b>«Поділитися»</b> — квадрат зі стрілкою вгору в нижній панелі Safari.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Кнопка Поділитися внизу Safari">
+      <use href="#frame"/><use href="#appscreen"/><use href="#bar18"/>
+      <circle class="tapdot" cx="125" cy="461" r="16"/><circle class="tap" cx="125" cy="461" r="18"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Прокрутіть і натисніть «На екран „Додому“»</h2>
+    <p>Прокрутіть список дій донизу й натисніть <b>«На екран „Додому“»</b>.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Панель Поділитися з пунктом На екран Додому">
+      <use href="#frame"/><use href="#sheet"/>
+      <rect class="tapdot" x="26" y="380" width="198" height="38" rx="8"/><rect class="tap" x="26" y="380" width="198" height="38" rx="8"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Натисніть «Додати»</h2>
+    <p>Назва — <b>«Облік»</b>. Натисніть <b>«Додати»</b> вгорі праворуч. Іконка з'явиться на головному екрані.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Вікно додавання на екран Додому">
+      <use href="#frame"/>
+      <rect x="12" y="12" width="226" height="476" rx="30" fill="#1c1c1e"/>
+      <g font-family="sans-serif">
+        <text x="28" y="66" font-size="12" fill="#8ab4ff">Скасувати</text>
+        <text x="222" y="66" font-size="12" font-weight="700" fill="#8ab4ff" text-anchor="end">Додати</text>
+        <text x="125" y="86" font-size="11.5" font-weight="700" fill="#eee" text-anchor="middle">На екран «Додому»</text>
+        <rect x="24" y="100" width="202" height="76" rx="12" fill="#2c2c2e"/>
+        <use href="#minicon" x="34" y="112"/>
+        <text x="96" y="134" font-size="15" fill="#fff">Облік</text>
+        <path d="M96 142h118" stroke="#555"/>
+        <text x="96" y="160" font-size="9.5" fill="#999">tipaprogramistik.github.io</text>
+      </g>
+      <circle class="tapdot" cx="203" cy="62" r="15"/><circle class="tap" cx="203" cy="62" r="18"/>
+    </svg>
+  </li>
+  <li class="step">
+    <h2>Готово — відкривайте з іконки</h2>
+    <p>Відкривайте «Облік» з іконки на головному екрані й натисніть <b>«Увійти через Google»</b>.</p>
+    <svg class="phone" viewBox="0 0 250 500" role="img" aria-label="Головний екран з іконкою Облік">
+      <use href="#frame"/><use href="#home"/>
+      <circle class="tap" cx="154" cy="218" r="28"/>
+    </svg>
+  </li>
+</ol>
+
+<style>
+.faq{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
+.faq h2{font-size:22px;margin:0 0 10px;color:var(--khaki)}
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.faq summary{cursor:pointer;padding:13px 14px;font-weight:600;min-height:44px;list-style-position:inside}
+.faq summary:focus-visible{outline:2px solid var(--khaki);outline-offset:2px}
+.faq details p{margin:0;padding:0 14px 14px;color:var(--muted);font-size:15px}
+.faq b{color:var(--text)}
+.foot{margin-top:22px;font-size:13px;color:var(--muted)}
+</style>
+<section class="faq">
+  <h2>Якщо щось не так</h2>
+  <details><summary>Немає пункту «На екран „Додому“»</summary>
+    <p>Прокрутіть список дій у панелі «Поділитися» до самого низу, натисніть <b>«Редагувати дії…»</b> і додайте «На екран „Додому“». Також перевірте, що сторінку відкрито саме в <b>Safari</b>.</p></details>
+  <details><summary>З іконки не відкривається вхід Google</summary>
+    <p>Відкрийте ту саму адресу просто у вкладці Safari й увійдіть там — програма працює так само. Якщо з'являється «Браузер заблокував вікно входу Google»: Налаштування → Safari → вимкніть <b>«Блокувати спливні вікна»</b>.</p></details>
+  <details><summary>Чому щоразу треба натискати «Увійти через Google»?</summary>
+    <p>Так задумано: вхід не зберігається на телефоні. Якщо телефон потрапить не в ті руки, без вашого Google-акаунта базу ніхто не відкриє.</p></details>
+  <details><summary>Як прибрати іконку</summary>
+    <p>Затисніть іконку «Облік» → <b>«Видалити програму»</b>. Дані в базі на Диску командира не зникнуть.</p></details>
+</section>
+<p class="foot">Малюнки схематичні. Розташування кнопок відповідає Safari в iOS 26 та iOS 18.</p>
+
+<!-- спільні частини малюнків -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="frame"><rect x="2" y="2" width="246" height="496" rx="38" fill="#0b0b0b" stroke="#55585a" stroke-width="3"/><rect x="12" y="12" width="226" height="476" rx="30" fill="#16180f"/><rect x="95" y="20" width="60" height="16" rx="8" fill="#000"/></g>
+    <g id="shareic"><rect x="2" y="6" width="16" height="14" rx="3" fill="none" stroke="#eee" stroke-width="1.8"/><path d="M10 0v12M6 4l4-4 4 4" fill="none" stroke="#eee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="minicon"><rect width="52" height="52" rx="12" fill="#3a4120"/><rect x="11" y="21" width="18" height="15" rx="1" fill="#9c7f4c"/><rect x="26" y="25" width="16" height="11" rx="1" fill="#55602f"/><rect x="15" y="11" width="14" height="10" rx="1" fill="#a88a55"/><text x="26" y="47" text-anchor="middle" font-family="Arial" font-weight="800" font-size="7" fill="#e3dfc8">ОБЛІК</text></g>
+    <g id="appscreen">
+      <text x="30" y="66" font-family="Arial" font-weight="800" font-size="12" letter-spacing="2" fill="#c3b98f">▣ ОБЛІК</text>
+      <path d="M28 76h194" stroke="#3a3f2b"/>
+      <rect x="28" y="96" width="194" height="196" rx="10" fill="#22251a" stroke="#3a3f2b"/>
+      <text x="40" y="120" font-family="sans-serif" font-weight="700" font-size="11" fill="#c3b98f">ВХІД ДО ОБЛІКУ</text>
+      <rect x="40" y="140" width="170" height="44" rx="8" fill="#2b2f20" stroke="#3a3f2b"/><text x="56" y="167" font-family="sans-serif" font-size="11" font-weight="700" fill="#c3b98f">Я командир</text>
+      <rect x="40" y="194" width="170" height="44" rx="8" fill="#2b2f20" stroke="#3a3f2b"/><text x="56" y="221" font-family="sans-serif" font-size="11" font-weight="700" fill="#c3b98f">Я з екіпажу</text>
+      <rect x="40" y="252" width="150" height="5" rx="2.5" fill="#3a3f2b"/><rect x="40" y="263" width="110" height="5" rx="2.5" fill="#3a3f2b"/>
+    </g>
+    <g id="bar18">
+      <rect x="22" y="398" width="206" height="32" rx="10" fill="#2c2c2e"/><text x="125" y="418" text-anchor="middle" font-size="11" fill="#ddd" font-family="sans-serif">tipaprogramistik.github.io</text>
+      <rect x="12" y="438" width="226" height="50" fill="#1c1c1e"/>
+      <path d="M40 461l-6-6 6-6" fill="none" stroke="#8ab4ff" stroke-width="2.2" stroke-linecap="round"/><path d="M78 449l6 6-6 6" fill="none" stroke="#555" stroke-width="2.2" stroke-linecap="round"/>
+      <g transform="translate(115 451)"><rect x="2" y="6" width="16" height="14" rx="3" fill="none" stroke="#8ab4ff" stroke-width="1.8"/><path d="M10 0v12M6 4l4-4 4 4" fill="none" stroke="#8ab4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <path d="M163 452v16M163 452c4-3 10-3 12 0v16c-2-3-8-3-12 0" fill="none" stroke="#8ab4ff" stroke-width="1.8"/>
+      <rect x="200" y="452" width="13" height="13" rx="2" fill="none" stroke="#8ab4ff" stroke-width="1.8"/><rect x="204" y="448" width="13" height="13" rx="2" fill="#1c1c1e" stroke="#8ab4ff" stroke-width="1.8"/>
+    </g>
+    <g id="sheet">
+      <use href="#appscreen"/><rect x="12" y="12" width="226" height="476" rx="30" fill="#000" opacity=".5"/>
+      <rect x="12" y="150" width="226" height="338" rx="22" fill="#1c1c1e"/>
+      <rect x="105" y="158" width="40" height="5" rx="2.5" fill="#555"/>
+      <g font-family="sans-serif" font-size="12" fill="#eee">
+        <use href="#minicon" x="26" y="176" transform="scale(1)"/>
+        <text x="86" y="196" font-size="13" font-weight="700">Облік</text><text x="86" y="212" font-size="9.5" fill="#999">tipaprogramistik.github.io</text>
+        <rect x="26" y="242" width="198" height="34" rx="8" fill="#2c2c2e"/><text x="38" y="264" fill="#bbb">Копіювати</text>
+        <rect x="26" y="280" width="198" height="34" rx="8" fill="#2c2c2e"/><text x="38" y="302" fill="#bbb">Додати до списку читання</text>
+        <rect x="26" y="318" width="198" height="34" rx="8" fill="#2c2c2e"/><text x="38" y="340" fill="#bbb">Додати закладку</text>
+        <text x="125" y="370" fill="#777" font-size="10" text-anchor="middle">↓ прокрутіть нижче</text>
+        <rect x="26" y="380" width="198" height="38" rx="8" fill="#2c2c2e"/><text x="38" y="404" font-weight="700">На екран «Додому»</text>
+        <rect x="198" y="391" width="15" height="15" rx="3" fill="none" stroke="#eee" stroke-width="1.6"/><path d="M205.5 394.5v8M201.5 398.5h8" stroke="#eee" stroke-width="1.6"/>
+        <rect x="26" y="422" width="198" height="34" rx="8" fill="#2c2c2e"/><text x="38" y="444" fill="#bbb">Редагувати дії…</text>
+      </g>
+    </g>
+    <g id="home">
+      <rect x="12" y="12" width="226" height="476" rx="30" fill="#25324a"/>
+      <rect x="12" y="12" width="226" height="476" rx="30" fill="#0b1220" opacity=".35"/>
+      <g fill="#ffffff" opacity=".16"><rect x="30" y="70" width="40" height="40" rx="10"/><rect x="82" y="70" width="40" height="40" rx="10"/><rect x="134" y="70" width="40" height="40" rx="10"/><rect x="186" y="70" width="40" height="40" rx="10"/><rect x="30" y="134" width="40" height="40" rx="10"/><rect x="82" y="134" width="40" height="40" rx="10"/><rect x="134" y="134" width="40" height="40" rx="10"/><rect x="186" y="134" width="40" height="40" rx="10"/><rect x="30" y="198" width="40" height="40" rx="10"/><rect x="82" y="198" width="40" height="40" rx="10"/><rect x="28" y="418" width="194" height="58" rx="20"/></g>
+      <g transform="translate(134 198) scale(.77)"><use href="#minicon"/></g>
+      <text x="154" y="252" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#fff">Облік</text>
+    </g>
+  </defs>
+</svg>
+
+</div>
+<script>
+{
+  const btns = document.querySelectorAll('.ver button');
+  const show = v => {
+    document.getElementById('v26').hidden = v !== '26';
+    document.getElementById('v18').hidden = v !== '18';
+    btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  };
+  btns.forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
+  document.getElementById('cp').addEventListener('click', async e => {
+    const t = 'https://tipaprogramistik.github.io/oblik/app/';
+    try { await navigator.clipboard.writeText(t); e.target.textContent = 'Скопійовано ✓'; }
+    catch (x) { const r = document.createRange(); r.selectNodeContents(document.getElementById('url')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); e.target.textContent = 'Виділено — скопіюйте'; }
+    setTimeout(() => e.target.textContent = 'Копіювати адресу', 2500);
+  });
+}
+</script>
+</body>
+</html>
