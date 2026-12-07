@@ -1,20 +1,108 @@
 <!DOCTYPE html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Облік — облік майна в Google Таблицях</title>
-<style>body{margin:0;background:#16180f;color:#e3dfc8;font:16px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
-main{max-width:720px;margin:0 auto;padding:32px 18px}h1{color:#c3b98f;letter-spacing:2px}a{color:#c3b98f}
-.btn{display:inline-block;background:#4b5320;border:1px solid #c3b98f;color:#e3dfc8;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700}
-.muted{color:#8f8c74;font-size:14px}</style></head>
-<body><main>
-<h1>▣ ОБЛІК</h1>
-<p>Простий застосунок для Android для обліку майна командою. Дані зберігаються в Google Таблиці на Google Диску власника бази. Доступ до бази мають лише ті люди, яких власник додав сам.</p>
-<p><a class="btn" href="https://github.com/TipaProgramistik/oblik/releases/latest/download/Oblik.apk">Завантажити APK</a></p>
-<p class="muted">Поточна версія: 1.1</p>
-<h2>Як це працює</h2>
-<ul>
-<li>Вхід через обліковий запис Google.</li>
-<li>Застосунок має доступ лише до тих таблиць, які створив сам або які користувач явно вибрав (дозвіл <code>drive.file</code>). Інших файлів на Диску він не бачить.</li>
-<li>На пристрої дані не зберігаються. Сторонніх серверів немає.</li>
-</ul>
-<p><a href="privacy.html">Політика конфіденційності</a></p>
-</main></body></html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16180f">
+<link rel="icon" href="app/icon-192.png">
+<link rel="apple-touch-icon" href="app/icon-180.png">
+<title>Облік — облік майна екіпажу</title>
+<style>
+/* VOICE: коротко й по-військовому чітко — що завантажити й куди тиснути.
+   IDEA: картка видачі майна: дві «видачі» — Android та iPhone, кожна з однією головною дією.
+   PICTURE: іконка «Облік» (коробки) + дві великі картки платформ.
+   COLOUR and TYPE: олива й хакі програми на темному тлі; системний шрифт.
+   LAYOUT: шапка, дві картки поруч (на телефоні — одна під одною), далі «як це працює». */
+:root{color-scheme:dark;--bg:#16180f;--panel:#22251a;--panel2:#2b2f20;--line:#3a3f2b;--olive:#4b5320;--olive2:#5f6a2a;--khaki:#c3b98f;--text:#e3dfc8;--muted:#9a9780}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+main{max-width:920px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+a{color:var(--khaki)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;gap:18px;align-items:center;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.top img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 18px #000a;flex:none}
+.top h1{margin:0;font-size:clamp(30px,6vw,44px);line-height:1.05;color:var(--khaki);letter-spacing:1px}
+.top p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+@media(max-width:600px){.top{flex-direction:column;align-items:flex-start}.top img{width:72px;height:72px;border-radius:17px}}
+</style>
+<header class="top">
+  <img src="app/icon-192.png" alt="Іконка Облік">
+  <div>
+    <h1>Облік</h1>
+    <p>Облік дронів, АКБ і станцій екіпажу. Дані зберігаються в Google Таблиці на Диску командира, доступ мають лише люди з його екіпажу.</p>
+  </div>
+</header>
+
+<style>
+.plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin:24px 0}
+.plat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--olive2);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.plat h2{margin:0;font-size:24px;color:var(--khaki)}
+.plat ol{margin:0;padding-left:20px;color:var(--muted);font-size:15px}
+.plat li{margin:4px 0}.plat li b{color:var(--text)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 18px;border-radius:12px;background:var(--olive);border:1px solid var(--khaki);color:var(--text);font-weight:700;font-size:17px;text-decoration:none;text-align:center}
+.btn:focus-visible,.btn2:focus-visible{outline:2px solid var(--khaki);outline-offset:3px}
+.btn2{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-weight:600;text-decoration:none;text-align:center}
+.ver{font-size:13px;color:var(--muted);margin:0}
+</style>
+<section class="plats">
+  <article class="plat" id="android">
+    <h2>Android</h2>
+    <a class="btn" href="https://github.com/TipaProgramistik/oblik/releases/latest/download/Oblik.apk">⬇ Завантажити програму (APK)</a>
+    <p class="ver" id="ver">Остання версія</p>
+    <ol>
+      <li>Відкрийте завантажений файл <b>Oblik.apk</b>.</li>
+      <li>Дозвольте встановлення з цього джерела → <b>Встановити</b>.</li>
+      <li>Якщо Play Захист попереджає: <b>Детальніше → Усе одно встановити</b>.</li>
+    </ol>
+    <p class="ver">Оновлення програма перевіряє сама: вгорі з'явиться кнопка «Оновити».</p>
+  </article>
+  <article class="plat" id="iphone">
+    <h2>iPhone</h2>
+    <a class="btn" href="app/">▶ Відкрити програму</a>
+    <a class="btn2" href="iphone.html">Як додати іконку на головний екран</a>
+    <ol>
+      <li>Відкрийте цю сторінку в <b>Safari</b>.</li>
+      <li>Натисніть «Відкрити програму» → <b>«•••»</b> (або «Поділитися») → <b>«На екран „Додому“»</b> → <b>«Додати»</b>.</li>
+      <li>Далі відкривайте «Облік» з іконки.</li>
+    </ol>
+    <p class="ver">Працює з тією ж базою, що й Android. Оновлюється сама.</p>
+  </article>
+</section>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.how div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.how h3{margin:0 0 6px;font-size:17px;color:var(--khaki)}
+.how p{margin:0;color:var(--muted);font-size:15px}
+h2.sec{font-size:22px;color:var(--khaki);margin:30px 0 12px}
+.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+</style>
+<h2 class="sec">Як почати</h2>
+<div class="how">
+  <div><h3>🎖 Командир</h3><p>Відкриває програму → «Я командир» → створює базу на своєму Google Диску й отримує <b>ключ бази</b>. Ключ завжди є в ☰ → «Кабінет командира».</p></div>
+  <div><h3>👥 Екіпаж</h3><p>Відкриває програму → «Я з екіпажу» → вписує свою пошту Google і ключ від командира. Доступ відкривається автоматично.</p></div>
+  <div><h3>🔒 Безпека</h3><p>Програма бачить лише базу екіпажу (дозвіл <code>drive.file</code>). На телефоні дані не зберігаються, сторонніх серверів немає. Не вносьте координати й позиції.</p></div>
+</div>
+
+<footer class="foot">
+  <a href="privacy.html">Політика конфіденційності</a>
+  <a href="https://github.com/TipaProgramistik/oblik/releases">Усі версії для Android</a>
+</footer>
+
+</main>
+<script>
+{
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(v => { if (v && v.versionName) document.getElementById('ver').textContent = 'Версія ' + String(v.versionName).slice(0, 12) + (v.notes ? ' — ' + String(v.notes).slice(0, 120) : ''); })
+    .catch(() => {});
+}
+</script>
+</body>
+</html>
