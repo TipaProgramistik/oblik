@@ -1,7 +1,7 @@
 :root{
   --bg:#16180f; --panel:#22251a; --panel2:#2b2f20; --line:#3a3f2b;
   --olive:#4b5320; --olive2:#5f6a2a; --khaki:#c3b98f; --text:#e3dfc8; --muted:#8f8c74;
-  --ok:#6b8e23; --warn:#c9a227; --bad:#a1452f; --gray:#6d6a5a; --res:#5b7a8a;
+  --ok:#6b8e23; --ok2:#9bb85a; --warn:#c9a227; --warn2:#d98a2b; --bad:#a1452f; --gray:#6d6a5a; --res:#5b7a8a;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--text);
@@ -118,3 +118,14 @@ textarea.key{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .wob{transform-origin:153px 78px;animation:wob 2.4s ease-in-out infinite}
 @keyframes wob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-2deg)}}
 @media (prefers-reduced-motion:reduce){.loader *{animation:none!important}.loader .armB,.loader .q{opacity:0}.ln{stroke-dashoffset:0}}
+/* 1.4: значок Wi-Fi (Старлінк), картки борта, заглушка розділу, прив'язані борти */
+svg.wifi{width:1em;height:1em;vertical-align:-.12em;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;flex:0 0 auto}
+svg.wifi circle{fill:currentColor;stroke:none}
+.row .t{display:flex;align-items:center;gap:10px;min-width:0}
+.row .t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t .sl{color:var(--khaki);font-weight:600;font-size:13px;display:inline-flex;align-items:center;flex:0 1 auto}
+.chip svg.wifi{color:var(--khaki)}
+.f label svg.wifi{color:var(--khaki)}
+.card.soon{text-align:center}
+.card.soon .ic{font-size:40px;margin-bottom:6px}
+.linked{white-space:pre-line;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--text)}
