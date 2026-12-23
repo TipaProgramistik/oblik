@@ -1,0 +1,4 @@
+Сторонні компоненти розпізнавання (працюють лише на телефоні):
+- ONNX Runtime Web 1.17.3 (ort.js, ort-wasm-simd.wasm) — Microsoft, MIT
+- zxing-wasm 3.1.9 (zxing.js, zxing_reader.wasm) — MIT; ZXing-C++ — Apache-2.0
+- Моделі PaddleOCR en_PP-OCRv3_det (det.onnx), en_PP-OCRv4_rec (rec.onnx) — PaddlePaddle, Apache-2.0
