@@ -34,6 +34,8 @@ jobs:
         run: |
           mkdir build-src
           unzip -q src.zip -d build-src
+          # модуль розпізнавання фото спільний з веб-версією: беремо з app/scan
+          cp -r app/scan build-src/app/src/main/assets/www/
 
       - name: Ключ підпису (із секретів)
         env:
