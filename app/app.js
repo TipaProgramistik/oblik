@@ -5,6 +5,9 @@
   var SG = ['Справний на позиції', 'Справний на ППД', 'Ремонт на позиції', 'Ремонт на ППД', 'Втрачений'];
   // старі статуси (до 1.4) — лише показуємо; при редагуванні треба вибрати новий
   var SG_OLD = ['Справний', 'Ремонт', 'Резерв', 'Втрачено', 'Списано'];
+  // наземка (ноутбуки): лише два статуси; старі записи показуємо вже з новими, у таблиці вони зміняться при першому збереженні
+  var SN = ['Робоча', 'На ремонт'];
+  function stationStatus(v) { return /^Справн/.test(v) ? SN[0] : /^Ремонт/.test(v) ? SN[1] : v; }
   var SB = ['Справна', 'Перевірити', 'Пошкоджена', 'Втрачена', 'Списана'];
   // шаблони моделей дронів (випадаюче меню); «Інша модель…» — вписати вручну
   var DRONE_MODELS = ['Хевішот (Heavy Shot)', 'Немезіс (Nemesis)', 'DJI Mavic 3', 'DJI Mavic 3T',
@@ -26,11 +29,26 @@
       { key: 'name', label: 'Модель ноутбука', type: 'text', required: true },
       { key: 'serial', label: 'Серійний №', type: 'text' },
       { key: 'software', label: 'ПЗ / версія', type: 'text' },
-      { key: 'status', label: 'Статус', type: 'select', options: SG, required: true },
+      { key: 'status', label: 'Статус', type: 'select', options: SN, required: true },
       { key: 'note', label: 'Примітка', type: 'textarea' }]}
   };
   // Старлінк тепер — частина дрона (бортовий). Окремий аркуш «Старлінк» у старих базах не чіпаємо.
   var CATS = ['drones', 'batteries', 'stations'];
+  // порядок у списку: спершу справні, далі ремонт, наприкінці втрачені (старі статуси — поруч зі схожими)
+  var ORDER = ['Робоча', 'На ремонт', 'Справний на позиції', 'Справний на ППД', 'Справний', 'Резерв', 'Ремонт на позиції', 'Ремонт на ППД', 'Ремонт', 'Втрачений', 'Втрачено', 'Списано'];
+  function rank(st) { var i = ORDER.indexOf(st); return i < 0 ? ORDER.length : i; }
+  // архів: втрачений борт через 3 дні зникає зі списку й лежить в архіві безстроково.
+  // Нічого не переноситься й не стирається: у таблиці лише дата втрати, архів рахується за нею.
+  var LOST_COL = 'Втрачено з', ARCHIVE_MS = 3 * 24 * 60 * 60 * 1000;
+  function isLost(st) { return st === 'Втрачений' || st === 'Втрачено'; }
+  function lostSince(i) { return isLost(i.status) ? (i.lostAt || i.updated || '') : ''; }
+  function archiveIn(i) { // скільки мс лишилось до архіву; null — не втрачений або дата невідома
+    var m = lostSince(i).match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/);
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() + ARCHIVE_MS - Date.now() : null;
+  }
+  function isArchived(i) { var t = archiveIn(i); return t !== null && t <= 0; }
+  // дата втрати під час збереження: нова втрата — зараз; уже втрачений — дата не змінюється; знайшовся — порожньо
+  function nextLostAt(now, old, reset) { return !isLost(now) ? '' : (old && isLost(old.status) && !reset ? lostSince(old) || stamp() : stamp()); }
   var LOG_SHEET = 'Журнал';
   var ROLES = { writer: 'Редактор', reader: 'Читач', commenter: 'Коментатор', owner: 'Командир', organizer: 'Командир', fileOrganizer: 'Редактор' };
   var CFG_SHEET = 'Службове', CFG_KEYS = ['reqFile', 'secret', 'defaultRole', 'blocked'];
@@ -42,7 +60,7 @@
   // ключ бази: UPA-<ID файлу запитів>.<секрет>
   var KEY_RE = /^UPA-([A-Za-z0-9_-]{20,})\.([A-Za-z0-9]{6,})$/;
   function parseKey(k) { var m = str(k).replace(/\s+/g, '').match(KEY_RE); return m ? { file: m[1], secret: m[2], key: m[0] } : null; }
-  function headersFor(cat) { return ['ID'].concat(SCHEMA[cat].fields.map(function (f) { return f.label; }), ['Оновлено', 'Ким']); }
+  function headersFor(cat) { return ['ID'].concat(SCHEMA[cat].fields.map(function (f) { return f.label; }), ['Оновлено', 'Ким'], cat === 'drones' ? [LOST_COL] : []); }
 
   // ===================== УТИЛІТИ =====================
   function str(v) { return v === null || v === undefined ? '' : String(v); }
@@ -80,7 +98,9 @@
   }
   function rowToItem(cat, map, row) {
     var o = { id: str(row[map['ID']]), updated: str(row[map['Оновлено']]), updatedBy: str(row[map['Ким']]) };
+    if (cat === 'drones') o.lostAt = map[LOST_COL] === undefined ? '' : str(row[map[LOST_COL]]);
     SCHEMA[cat].fields.forEach(function (f) { o[f.key] = map[f.label] === undefined ? '' : str(row[map[f.label]]); });
+    if (cat === 'stations') o.status = stationStatus(o.status);
     return o;
   }
   function headerMap(head) { var m = {}; (head || []).forEach(function (h, i) { m[str(h).trim()] = i; }); return m; }
@@ -210,6 +230,18 @@
   };
   function AuthNeeded() { var e = new Error('Потрібен вхід'); e.auth = true; return e; }
 
+  // ===================== ФОТО ДЛЯ «АВТО» =====================
+  // Повертає фото як data:-адресу в пам'яті. Android: камера/галерея через застосунок (файл одразу стирається); веб: системний вибір.
+  function takePhoto(source) {
+    if (window.Native) return Bridge.call('photo', { source: source }).then(function (d) { return 'data:image/jpeg;base64,' + d.image; });
+    return new Promise(function (res) {
+      var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.className = 'hidden';
+      if (source === 'camera') i.setAttribute('capture', 'environment');
+      i.addEventListener('change', function () { var f = i.files[0]; if (i.parentNode) i.parentNode.removeChild(i); if (f) res(f); });
+      document.body.appendChild(i); i.click();
+    }).then(window.OblikScan.fileUrl);
+  }
+
   // ===================== СХОВИЩЕ: Google Таблиця =====================
   var API = 'https://sheets.googleapis.com/v4/spreadsheets';
   function SheetsStore(id) { this.id = id; this.sheetIds = {}; }
@@ -321,7 +353,7 @@
   };
   SheetsStore.prototype.log = function (action, section, id, details) {
     var self = this;
-    return Auth.ready().then(function () { return self.req('POST', '/' + this.id + '/values/' + rng(LOG_SHEET, 'A1:F1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+    return Auth.ready().then(function () { return self.req('POST', '/' + self.id + '/values/' + rng(LOG_SHEET, 'A1:F1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
       { values: [[stamp(), Auth.email, action, section, id, str(details).slice(0, 5000)]] }); });
   };
   SheetsStore.prototype.save = function (cat, input) {
@@ -335,7 +367,7 @@
         for (var i = 1; i < rows.length; i++) if (str(rows[i][map['ID']]).trim() === c.id) { idx = i; break; }
         if (idx < 0) throw new Error('Запис не знайдено — можливо, його щойно видалили. Оновіть список.');
       }
-      var row = idx > 0 ? rows[idx].slice() : [], changes = [];
+      var row = idx > 0 ? rows[idx].slice() : [], changes = [], old = idx > 0 ? rowToItem(cat, map, rows[idx]) : null, reset = !!input.fromArchive;
       while (row.length < width) row.push('');
       def.fields.forEach(function (f) {
         var col = map[f.label]; if (col === undefined) return;
@@ -343,13 +375,14 @@
         if (old !== c[f.key]) changes.push(idx > 0 ? f.label + ': «' + old + '» → «' + c[f.key] + '»' : f.label + ': ' + c[f.key]);
         row[col] = c[f.key];
       });
-      if (idx > 0 && !changes.length) return rowToItem(cat, map, row);
+      if (idx > 0 && !changes.length && !reset) return rowToItem(cat, map, row);
       var id = c.id || newId(cat);
+      if (cat === 'drones' && map[LOST_COL] !== undefined) row[map[LOST_COL]] = nextLostAt(c.status, old, reset);
       row[map['ID']] = id; row[map['Оновлено']] = stamp(); row[map['Ким']] = Auth.email;
       var p = idx > 0
         ? self.req('PUT', '/' + self.id + '/values/' + rng(def.sheet, 'A' + (idx + 1) + ':' + colLetter(width) + (idx + 1)) + '?valueInputOption=RAW', { values: [row] })
         : self.req('POST', '/' + self.id + '/values/' + rng(def.sheet, 'A1:' + colLetter(width) + '1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { values: [row] });
-      return p.then(function () { return self.log(idx > 0 ? 'Редагування' : 'Додано', def.title, id, changes.filter(function (x) { return !/: $/.test(x); }).join('; ')); })
+      return p.then(function () { return self.log(reset ? 'Повернуто з архіву' : idx > 0 ? 'Редагування' : 'Додано', def.title, id, changes.filter(function (x) { return !/: $/.test(x); }).join('; ')); })
         .then(function () { return rowToItem(cat, map, row); });
     });
   };
@@ -508,15 +541,16 @@
     var n = 0, T = '2026-12-06 10:00', U = 'komandyr@example.com';
     function mk(c, o) { o.id = SCHEMA[c].prefix + '-DEMO' + (++n) + '00'; o.updated = T; o.updatedBy = U; return o; }
     this.data = {
-      stations: [mk('stations', { name: 'Panasonic CF-54', serial: '4KTSA0123', software: 'Win10 / ПЗ 2.1', status: 'Справний на позиції', note: '' }),
-                 mk('stations', { name: 'Dell Latitude 5420', serial: 'DL-7781', software: 'Win11', status: 'Справний на ППД', note: '' })],
+      stations: [mk('stations', { name: 'Panasonic CF-54', serial: '4KTSA0123', software: 'Win10 / ПЗ 2.1', status: 'Робоча', note: '' }),
+                 mk('stations', { name: 'Dell Latitude 5420', serial: 'DL-7781', software: 'Win11', status: 'На ремонт', note: '' })],
       batteries: [mk('batteries', { name: 'Mavic 3 АКБ', cycles: '112', status: 'Справна', note: '' })]
     };
     var s1 = this.data.stations[0].id, s2 = this.data.stations[1].id;
     this.data.drones = [mk('drones', { name: 'DJI Mavic 3T', serial: '1581F5FH', status: 'Справний на позиції', starlink: '', station: '', note: '' }),
       mk('drones', { name: 'Хевішот (Heavy Shot)', serial: 'HS-0142', status: 'Справний на позиції', starlink: 'KIT-30019', station: s1, note: '' }),
       mk('drones', { name: 'Немезіс (Nemesis)', serial: 'NM-077', status: 'Ремонт на ППД', starlink: 'KIT-30022', station: s2, note: 'мотор №3' }),
-      mk('drones', { name: 'Autel EVO Max 4T', serial: '7HAT0099', status: 'Втрачений', starlink: '', station: '', note: '' }),
+      mk('drones', { name: 'Хевішот (Heavy Shot)', serial: 'HS-0150', status: 'Втрачений', lostAt: stamp(), starlink: 'KIT-30055', station: '', note: '' }),
+      mk('drones', { name: 'Autel EVO Max 4T', serial: '7HAT0099', status: 'Втрачений', starlink: 'KIT-30011', station: '', note: '' }),
       mk('drones', { name: 'Немезіс (Nemesis)', serial: 'NM-081', status: 'Резерв', starlink: 'KIT-30040', station: '', note: 'старий статус — для перевірки' })];
     this.logs = []; this.mk = mk;
     this.title = 'Облік — Екіпаж 3';
@@ -561,8 +595,9 @@
   DemoStore.prototype.save = function (cat, input) {
     try { var c = validate(cat, input); } catch (e) { return Promise.reject(e); }
     var a = this.data[cat], i = a.findIndex(function (x) { return x.id === c.id; });
-    if (i < 0) { c = this.mk(cat, c); a.push(c); } else { c.updated = stamp(); c.updatedBy = Auth.email; a[i] = c; }
-    this.logs.push({ time: stamp(), user: Auth.email, action: i < 0 ? 'Додано' : 'Редагування', section: SCHEMA[cat].title, id: c.id, details: c.name });
+    if (cat === 'drones') c.lostAt = nextLostAt(c.status, a[i], input.fromArchive);
+    if (i < 0) { c = this.mk(cat, c); c.updated = stamp(); a.push(c); } else { c.updated = stamp(); c.updatedBy = Auth.email; a[i] = c; }
+    this.logs.push({ time: stamp(), user: Auth.email, action: input.fromArchive ? 'Повернуто з архіву' : i < 0 ? 'Додано' : 'Редагування', section: SCHEMA[cat].title, id: c.id, details: c.name });
     return wait(500).then(function () { return JSON.parse(JSON.stringify(c)); });
   };
   DemoStore.prototype.remove = function (cat, id) {
@@ -656,7 +691,7 @@
   var S = { store: null, data: {}, tab: 'drones', q: '', filter: '', log: null, busy: false, retry: null, role: '' };
   var TABS = [['drones', 'Дрони'], ['batteries', 'АКБ'], ['stations', 'Наземка']];
   var CLOSED_TABS = { batteries: true }; // вкладка ще в розробці
-  var COLORS = { 'Справний на позиції': 'var(--ok)', 'Справний на ППД': 'var(--ok2)',
+  var COLORS = { 'Робоча': 'var(--ok)', 'На ремонт': 'var(--warn)', 'Справний на позиції': 'var(--ok)', 'Справний на ППД': 'var(--ok2)',
     'Ремонт на позиції': 'var(--warn)', 'Ремонт на ППД': 'var(--warn2)', 'Втрачений': 'var(--bad)',
     'Справний': 'var(--ok)', 'Справна': 'var(--ok)', 'Ремонт': 'var(--warn)', 'Перевірити': 'var(--warn)',
     'Резерв': 'var(--res)', 'Втрачено': 'var(--bad)', 'Втрачена': 'var(--bad)', 'Пошкоджена': 'var(--bad)',
@@ -674,7 +709,7 @@
   function byId(cat, id) { return (S.data[cat] || []).filter(function (x) { return x.id === id; })[0]; }
   function stationName(st) { return st ? (st.serial ? '№ ' + st.serial : st.name) : ''; }
   function droneName(d) { return d.serial ? '№ ' + d.serial : d.name; }
-  function dronesOf(stationId) { return (S.data.drones || []).filter(function (d) { return d.station === stationId; }); }
+  function dronesOf(stationId) { return (S.data.drones || []).filter(function (d) { return d.station === stationId && !isArchived(d); }); }
 
   // DOM лише через textContent — дані ніколи не вставляються як HTML
   function el(tag, attrs, kids) {
@@ -715,7 +750,7 @@
       $('dlg').classList.add('show');
     });
   }
-  function copyText(text) {
+  function copyText(text, what) {
     function legacy() {
       var t = el('textarea', { style: 'position:fixed;top:-100px;opacity:0' }); t.value = text; document.body.appendChild(t);
       t.select(); t.setSelectionRange(0, text.length);
@@ -723,7 +758,7 @@
       document.body.removeChild(t); return ok;
     }
     var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(function () { return true; }, legacy) : Promise.resolve(legacy());
-    return p.then(function (ok) { toast(ok ? 'Ключ скопійовано' : 'Не вдалося скопіювати — виділіть ключ і скопіюйте вручну', !ok); });
+    return p.then(function (ok) { toast(ok ? (what || 'Ключ') + ' скопійовано' : 'Не вдалося скопіювати — виділіть текст і скопіюйте вручну', !ok); });
   }
   function shareText(text) {
     if (window.Native) return Bridge.call('share', { text: text }).catch(function (e) { toast(e.message, true); });
@@ -734,7 +769,7 @@
     return 'Ключ до бази «' + (S.store.title || 'Облік') + '».\nВідкрий застосунок «Облік» → «Я з екіпажу» → вкажи свою пошту й встав ключ:\n' + key;
   }
   function setChrome(on) {
-    show('refresh', on); show('menu', on); show('fab', on && S.tab !== 'log' && !CLOSED_TABS[S.tab] && S.role !== 'reader');
+    show('refresh', on); show('menu', on); show('fab', on && S.tab !== 'log' && S.tab !== 'archive' && !CLOSED_TABS[S.tab] && S.role !== 'reader');
     $('user').textContent = on ? (Auth.email || '') : '';
     if (!on) clear($('tabs'));
   }
@@ -942,17 +977,18 @@
   function render() {
     setChrome(true); renderTabs();
     if (S.tab === 'log') return renderLog();
+    if (S.tab === 'archive') return renderArchive();
     var v = $('view'); clear(v);
     if (CLOSED_TABS[S.tab]) {
       v.appendChild(el('div', { class: 'card soon' }, [el('div', { class: 'ic', text: '🛠' }), el('h3', { text: 'Ще у розробці' }),
         el('p', { text: 'Розділ «' + SCHEMA[S.tab].title + '» з’явиться в одному з наступних оновлень.' })]));
       return;
     }
-    var def = SCHEMA[S.tab], items = S.data[S.tab] || [];
+    var def = SCHEMA[S.tab], items = listed(S.tab);
     var stF = def.fields.filter(function (f) { return f.key === 'status'; })[0];
     var chips = el('div', { class: 'chips' });
     chips.appendChild(chip('Всього', items.length, ''));
-    stF.options.concat(stF.options === SG ? SG_OLD : []).forEach(function (o) {
+    stF.options.concat(stF.options === SG ? SG_OLD : stF.options === SN ? ['Резерв', 'Втрачений', 'Втрачено', 'Списано'] : []).forEach(function (o) {
       var c = items.filter(function (i) { return i.status === o; }).length;
       if (c) chips.appendChild(chip(o + (stF.options.indexOf(o) < 0 ? ' (старий)' : ''), c, o));
     });
@@ -975,9 +1011,11 @@
     }
   }
 
+  // те, що показуємо у вкладці: без архіву
+  function listed(cat) { return (S.data[cat] || []).filter(function (i) { return cat !== 'drones' || !isArchived(i); }); }
   function drawList() {
     var def = SCHEMA[S.tab], list = $('list'); clear(list);
-    var q = S.q.trim().toLowerCase(), all = S.data[S.tab] || [];
+    var q = S.q.trim().toLowerCase(), all = listed(S.tab);
     var items = all.filter(function (i) {
       if (S.filter === '__sl') { if (!i.starlink) return false; }
       else if (S.filter && i.status !== S.filter) return false;
@@ -986,7 +1024,7 @@
       return i.id.toLowerCase().indexOf(q) >= 0 || extra.toLowerCase().indexOf(q) >= 0 ||
         def.fields.some(function (f) { return str(i[f.key]).toLowerCase().indexOf(q) >= 0; });
     }).sort(function (a, b) {
-      return str(a.serial || a.name).localeCompare(str(b.serial || b.name), 'uk', { numeric: true }) || str(a.name).localeCompare(str(b.name), 'uk');
+      return rank(a.status) - rank(b.status) || str(a.serial || a.name).localeCompare(str(b.serial || b.name), 'uk', { numeric: true }) || str(a.name).localeCompare(str(b.name), 'uk');
     });
     if (!items.length) {
       list.appendChild(el('div', { class: 'empty', text: all.length ? 'Нічого не знайдено' : 'Поки порожньо. Натисніть «+», щоб додати.' }));
@@ -1000,7 +1038,8 @@
       var link = '';
       if (S.tab === 'drones' && i.station) { var st = byId('stations', i.station); link = '💻 ' + (st ? stationName(st) : 'наземку видалено'); }
       if (S.tab === 'stations') { var ds = dronesOf(i.id); if (ds.length) link = '✈ ' + ds.map(droneName).join(', '); }
-      var sub = [i.serial ? i.name : '', link, i.cycles && (i.cycles + ' цикл.'), i.software, i.note]
+      var left = S.tab === 'drones' ? archiveIn(i) : null;
+      var sub = [left === null ? '' : 'в архів ' + (left > 864e5 ? 'через ' + Math.ceil(left / 864e5) + ' дн.' : 'менш ніж за добу'), i.serial ? i.name : '', link, i.cycles && (i.cycles + ' цикл.'), i.software, i.note]
         .filter(Boolean).join(' · ');
       var col = COLORS[i.status] || 'var(--gray)';
       list.appendChild(el('div', { class: 'row', style: 'border-left-color:' + col, on: { click: function () { openForm(i); } } }, [
@@ -1008,6 +1047,71 @@
         el('span', { class: 'badge', style: 'background:' + col, text: i.status })
       ]));
     });
+  }
+
+  // ---- архів втрачених бортів ----
+  function renderArchive() {
+    var v = $('view'), all = (S.data.drones || []).filter(isArchived).sort(function (a, b) { return lostSince(b).localeCompare(lostSince(a)); });
+    clear(v);
+    v.appendChild(el('div', { class: 'archh' }, [el('b', { text: '🗄 Архів · ' + all.length }), el('button', { class: 'link', text: '← До дронів', on: { click: function () { S.tab = 'drones'; S.q = ''; render(); } } })]));
+    v.appendChild(el('p', { class: 'hint', style: 'margin:0 0 10px', text: 'Борти зі статусом «Втрачений» потрапляють сюди через 3 дні й зберігаються безстроково.' }));
+    var search = el('input', { type: 'search', placeholder: 'Пошук в архіві: серійний, Старлінк, модель…' }), list = el('div', { class: 'list' });
+    search.addEventListener('input', draw); v.appendChild(search); v.appendChild(list); draw();
+    function draw() {
+      clear(list);
+      var q = search.value.trim().toLowerCase(), items = all.filter(function (i) { return [i.id, i.serial, i.name, i.starlink, i.note].join(' ').toLowerCase().indexOf(q) >= 0; });
+      if (!items.length) list.appendChild(el('div', { class: 'empty', text: all.length ? 'Нічого не знайдено' : 'Архів порожній' }));
+      items.forEach(function (i) {
+        var title = el('div', { class: 't' }, [el('span', { text: droneName(i) })]);
+        if (i.starlink) title.appendChild(el('span', { class: 'sl' }, [wifiIcon(), i.starlink]));
+        list.appendChild(el('div', { class: 'row', style: 'border-left-color:var(--bad)', on: { click: function () { openArchived(i); } } }, [
+          el('div', { class: 'main' }, [title, el('div', { class: 's', text: (i.serial ? i.name + ' · ' : '') + 'втрачено ' + lostSince(i).slice(0, 10) })])]));
+      });
+    }
+  }
+  function openArchived(i) {
+    var sh = $('sheet'); clear(sh);
+    var st = byId('stations', i.station);
+    sh.appendChild(el('h3', { text: 'Архів: ' + droneName(i) }));
+    [['Модель', i.name], ['Серійний №', i.serial, 'Серійний №'], ['Кіт Старлінка', i.starlink, 'Кіт Старлінка'], ['Статус', i.status], ['Втрачено з', lostSince(i)],
+      ['Наземка (ноутбук)', st ? stationName(st) : ''], ['Примітка', i.note], ['Останній запис', i.updated + (i.updatedBy ? ' · ' + i.updatedBy : '')]].forEach(function (r) {
+      if (!r[1]) return;
+      sh.appendChild(el('div', { class: 'f' }, [el('label', { text: r[0] }), el('div', { class: 'withcopy' }, [
+        el('div', { class: 'linked sel', text: r[1] }), r[2] ? copyBtn(function () { return r[1]; }, r[2]) : null])]));
+    });
+    sh.appendChild(el('div', { class: 'stack' }, [
+      el('button', { class: 'btn', text: '📋 Копіювати все', on: { click: function () {
+        copyText([i.name, i.serial && 'Серійний №: ' + i.serial, i.starlink && 'Кіт Старлінка: ' + i.starlink, 'Втрачено з: ' + lostSince(i), i.note && 'Примітка: ' + i.note].filter(Boolean).join('\n'), 'Дані борта');
+      } } }),
+      S.role !== 'reader' ? el('button', { class: 'btn pri', text: '↩ Повернути з архіву', on: { click: function () { openRestore(i); } } }) : null,
+      el('button', { class: 'btn', text: 'Закрити', on: { click: function () { closeForm(); } } })
+    ]));
+    $('modal').classList.add('show');
+  }
+  function openRestore(i) {
+    var sh = $('sheet'); clear(sh);
+    sh.appendChild(el('h3', { text: 'Повернути ' + droneName(i) }));
+    sh.appendChild(el('p', { class: 'hint', style: 'margin:0 0 12px', text: 'Виберіть статус, з яким борт повернеться у список. «Втрачений» залишить його у списку ще на 3 дні.' }));
+    var stack = el('div', { class: 'stack' });
+    SG.forEach(function (st) {
+      stack.appendChild(el('button', { class: 'btn', style: 'border-left:4px solid ' + COLORS[st], text: st, on: { click: function () { go(st); } } }));
+    });
+    stack.appendChild(el('button', { class: 'btn', text: 'Назад', on: { click: function () { openArchived(i); } } }));
+    sh.appendChild(stack);
+    function go(st) {
+      var p = { id: i.id, status: st, fromArchive: true };
+      SCHEMA.drones.fields.forEach(function (f) { if (f.key !== 'status') p[f.key] = i[f.key]; });
+      S.busy = true; Array.prototype.forEach.call(sh.querySelectorAll('button'), function (b) { b.disabled = true; });
+      S.store.save('drones', p).then(function (saved) {
+        S.data.drones = S.data.drones.map(function (x) { return x.id === saved.id ? saved : x; });
+        S.log = null; S.busy = false; closeForm(); S.tab = 'drones'; S.q = ''; S.filter = ''; render(); toast('Повернуто: ' + droneName(saved));
+      }).catch(function (e) { S.busy = false; fail(e, function () { S.tab = 'archive'; render(); }); if (!e.auth) openRestore(i); });
+    }
+  }
+  function copyBtn(get, what) {
+    return el('button', { class: 'copy', type: 'button', title: 'Копіювати', 'aria-label': 'Копіювати: ' + what, text: '📋', on: { click: function () {
+      var v = str(get()).trim(); if (!v) return toast('Поле порожнє', true); copyText(v, what);
+    } } });
   }
 
   function renderLog() {
@@ -1029,13 +1133,78 @@
     });
   }
 
-  function openForm(item, prefill) {
+  // ---- «+»: ручний чи авто ----
+  function openAdd() {
+    var sh = $('sheet'); clear(sh);
+    sh.appendChild(el('h3', { text: 'Додати: ' + SCHEMA[S.tab].title }));
+    sh.appendChild(el('button', { class: 'role', id: 'addManual', on: { click: function () { openForm(null); } } }, [
+      el('div', { class: 'ic', text: '✍️' }), el('div', {}, [el('b', { text: 'Ручний' }), el('span', { text: 'Ввести дані самому' })])]));
+    sh.appendChild(el('button', { class: 'role', id: 'addAuto', on: { click: function () { openAuto(); } } }, [
+      el('div', { class: 'ic', text: '📷' }), el('div', {}, [el('b', {}, ['Авто', el('i', { class: 'exp', text: 'експеримент' })]),
+        el('span', { text: 'Сфотографувати наліпку — програма сама заповнить поля' })])]));
+    sh.appendChild(el('div', { class: 'btns' }, [el('button', { class: 'btn', text: 'Скасувати', on: { click: function () { closeForm(); } } })]));
+    $('modal').classList.add('show');
+  }
+  // keep — що вже введено у формі (для «ще одне фото»): заповнені поля не змінюємо
+  function openAuto(keep, error) {
+    var sh = $('sheet'), cat = S.tab; clear(sh);
+    function back() { if (keep) openForm(null, keep.values, keep.scan); else openAdd(); }
+    function shot(source) {
+      // камеру відкриваємо одразу по натисканню (інакше Safari заблокує)
+      takePhoto(source).then(function (url) {
+        if (!sh.contains(tip)) return; // вікно вже закрили
+        recognize(cat, url, keep);
+      }).catch(function (e) { if (e.code !== 'cancel') toast(e.message, true); });
+    }
+    sh.appendChild(el('h3', { text: keep ? 'Авто: ще одне фото' : 'Авто: ' + SCHEMA[cat].title }));
+    if (error) sh.appendChild(el('div', { class: 'warn', text: error }));
+    var tip = el('ul', { class: 'steps' }, (cat === 'drones'
+      ? ['Зніміть табличку з номером борта або білу панель: зверху номер борта, нижче кіт Старлінка (KIT…).', 'Старлінк на іншій наліпці? Після першого фото можна додати друге.']
+      : ['Зніміть наліпку на дні ноутбука: модель і S/N (у Dell — Service Tag).']
+    ).concat(['Ближче, щоб наліпка займала більшу частину кадру, без відблисків.', 'Рядки з номерами не мають бути перекриті кабелем чи рукою.']).map(function (t) { return el('li', { text: t }); }));
+    sh.appendChild(tip);
+    sh.appendChild(el('div', { class: 'stack' }, [
+      el('button', { class: 'btn pri', text: '📷 Зробити фото', on: { click: function () { shot('camera'); } } }),
+      el('button', { class: 'btn', text: '🖼 Вибрати з галереї', on: { click: function () { shot('gallery'); } } }),
+      error && !keep ? el('button', { class: 'btn', text: '✍️ Ввести вручну', on: { click: function () { openForm(null); } } }) : null,
+      el('button', { class: 'btn', text: 'Назад', on: { click: back } })
+    ]));
+    sh.appendChild(el('p', { class: 'hint', text: '🔒 Фото обробляється лише на цьому телефоні: нікуди не надсилається й у базу не записується.' }));
+    $('modal').classList.add('show');
+  }
+  function recognize(cat, url, keep) {
+    var sh = $('sheet'); clear(sh);
+    var ld = loader('Готую розпізнавання…', window.Native ? '' : 'Перший раз завантажується модуль, близько 20 МБ'), lt = ld.querySelector('.lt');
+    sh.appendChild(ld);
+    sh.appendChild(el('div', { class: 'btns' }, [el('button', { class: 'btn', text: 'Скасувати', on: { click: function () { window.OblikScan.stop(); } } })]));
+    window.OblikScan.run(cat, url, function (step, p) {
+      if (step === 'read') lt.textContent = p ? 'Читаю наліпку… ' + Math.round(p * 100) + '%' : 'Шукаю текст і штрихкоди…';
+    }).then(function (r) {
+      if (!sh.contains(ld)) return;
+      if (!Object.keys(r.fields).length && !r.more.length) return openAuto(keep, 'На фото не знайшлося ні номера, ні моделі. Спробуйте ближче й при кращому світлі.');
+      var values = keep ? Object.assign({}, keep.values) : {}, scan = { fields: keep ? Object.assign({}, keep.scan.fields) : {}, more: (keep ? keep.scan.more : []).concat(r.more) };
+      Object.keys(r.fields).forEach(function (k) {
+        var was = scan.fields[k], v = clean(r.fields[k].value);
+        if (!str(values[k]).trim()) { values[k] = v; scan.fields[k] = r.fields[k]; }
+        // попередній номер був сумнівний і його не правили вручну — беремо надійніший, старий лишаємо у «Ще знайдено»
+        else if (k === 'serial' && was && was.weak && !r.fields[k].weak && values[k] === was.value) { scan.more.unshift(values[k]); values[k] = v; scan.fields[k] = r.fields[k]; }
+        else if (k === 'serial' && values[k] !== r.fields[k].value) { scan.more.unshift(r.fields[k].value); if (!r.fields[k].weak) scan.conflict = r.fields[k].value; }
+      });
+      openForm(null, values, scan);
+    }).catch(function (e) {
+      if (!sh.contains(ld)) return;
+      openAuto(keep, e.code === 'cancel' ? '' : e.message);
+    });
+  }
+
+  function openForm(item, prefill, scan) {
     var def = SCHEMA[S.tab], cat = S.tab, isNew = !item, ro = S.role === 'reader';
     item = item || {};
     var src = prefill || item;
     var sh = $('sheet'); clear(sh);
     sh.appendChild(el('h3', { text: isNew ? 'Додати: ' + def.title : (item.serial ? '№ ' + item.serial + ' · ' + item.name : item.name) }));
     if (!isNew) sh.appendChild(el('div', { class: 'meta', text: 'ID ' + item.id + ' · оновлено ' + item.updated + ' · ' + item.updatedBy }));
+    if (scan) sh.appendChild(el('div', { class: 'warn', text: 'Заповнено з фото. Звірте кожен знак із наліпкою перед збереженням: 0 і O, 1 і I, 5 і S, 8 і B легко сплутати.' }));
     var inputs = {}, wraps = {};
     def.fields.forEach(function (f) {
       var inp, box;
@@ -1086,9 +1255,35 @@
       var lbl = f.type === 'station' ? 'Наземка (ноутбук)' : f.label;
       var lab = el('label', { text: lbl + (f.required ? ' *' : '') });
       if (f.key === 'starlink') lab.insertBefore(wifiIcon(), lab.firstChild);
+      if ((f.key === 'serial' || f.key === 'starlink') && !box) box = el('div', { class: 'withcopy' }, [inp, copyBtn(function () { return inp.value; }, f.key === 'serial' ? 'Серійний №' : 'Кіт Старлінка')]);
       wraps[f.key] = el('div', { class: 'f' }, [lab, box || inp]);
+      if (scan) scanHint(f, wraps[f.key], inp);
       sh.appendChild(wraps[f.key]);
     });
+    // що саме прочитано з фото: вирізка наліпки, джерело, інші знайдені номери, збіг із базою
+    function scanHint(f, wrap, inp) {
+      var r = scan.fields[f.key];
+      if (r) {
+        wrap.classList.add('auto'); if (r.sure) wrap.classList.add('sure');
+        if (r.img) wrap.appendChild(el('img', { class: 'snip', src: r.img, alt: 'Фрагмент фото' }));
+        wrap.appendChild(el('div', { class: 'src', text: r.sure ? '✓ Зчитано зі штрихкоду / QR' : (r.note || 'Прочитано з тексту — звірте') }));
+      }
+      if (f.key !== 'serial') return;
+      if (scan.conflict) wrap.appendChild(el('div', { class: 'src bad', text: '⚠ На іншому фото номер ' + scan.conflict + '. Перевірте, чи обидва фото з одного борта, і звірте кіт Старлінка.' }));
+      if (scan.more.length) {
+        var box = el('div', { class: 'chips' }, [el('span', { class: 'src', text: 'Ще знайдено:' })]);
+        scan.more.filter(function (v, i, a) { return a.indexOf(v) === i && v !== clean(inp.value); }).forEach(function (v) {
+          box.appendChild(el('span', { class: 'chip', text: v, on: { click: function () { inp.value = v; dup(); } } }));
+        });
+        wrap.appendChild(box);
+      }
+      var d = el('div', { class: 'src bad' }); wrap.appendChild(d);
+      function dup() {
+        var v = clean(inp.value).toUpperCase(), same = v && (S.data[cat] || []).filter(function (x) { return str(x.serial).toUpperCase() === v; })[0];
+        d.textContent = same ? '⚠ Такий номер уже є в базі: ' + same.name + ' (' + (cat === 'drones' && isArchived(same) ? 'в архіві' : same.status) + ')' : '';
+      }
+      inp.addEventListener('input', dup); dup();
+    }
     // у картці наземки — які борти до неї прив'язані
     if (cat === 'stations' && !isNew) {
       var ds = dronesOf(item.id);
@@ -1100,6 +1295,10 @@
     def.fields.forEach(function (f) { if (f.hideIf) inputs[f.hideIf[0]].addEventListener('change', vis); });
     vis();
 
+    if (scan) sh.appendChild(el('div', { class: 'btns', style: 'margin-bottom:10px' }, [el('button', { class: 'btn', text: '📷 Ще одне фото', on: { click: function () {
+      var v = {}; Object.keys(inputs).forEach(function (k) { v[k] = inputs[k].value; });
+      openAuto({ values: v, scan: scan });
+    } } })]));
     var save = el('button', { class: 'btn pri', text: 'Зберегти' });
     var btns = el('div', { class: 'btns' });
     if (!isNew && !ro) btns.appendChild(el('button', { class: 'btn del', text: '🗑', title: 'Видалити', on: { click: doDelete } }));
@@ -1123,7 +1322,7 @@
         var arr = S.data[cat], i = arr.findIndex(function (x) { return x.id === saved.id; });
         if (i >= 0) arr[i] = saved; else arr.push(saved);
         S.log = null; busy(false); closeForm(); render(); toast('Збережено');
-      }).catch(function (e) { busy(false); fail(e, function () { render(); openForm(isNew ? null : item, payload); toast('Перевірте дані й натисніть «Зберегти» ще раз'); }); });
+      }).catch(function (e) { busy(false); fail(e, function () { render(); openForm(isNew ? null : item, payload, scan); toast('Перевірте дані й натисніть «Зберегти» ще раз'); }); });
     }
     function doDelete() {
       var linked = cat === 'stations' ? dronesOf(item.id) : [];
@@ -1139,7 +1338,11 @@
     }
     $('modal').classList.add('show');
   }
-  function closeForm(force) { if (force || !S.busy) $('modal').classList.remove('show'); }
+  function closeForm(force) {
+    if (!force && S.busy) return;
+    $('modal').classList.remove('show'); clear($('sheet')); // фото й введене не лишаються в пам'яті сторінки
+    if (window.OblikScan) window.OblikScan.stop();
+  }
 
   function openMenu() {
     var sh = $('sheet'); clear(sh);
@@ -1149,11 +1352,12 @@
     stack.appendChild(el('button', { class: 'btn', text: '📜 Журнал змін', on: { click: function () {
       closeForm(true); S.tab = 'log'; S.log = null; render();
     } } }));
+    stack.appendChild(el('button', { class: 'btn', text: '🗄 Архів', on: { click: function () { closeForm(true); S.tab = 'archive'; render(); } } }));
     stack.appendChild(el('button', { class: 'btn', text: '⚙ Налаштування', on: { click: openSettings } }));
     stack.appendChild(el('button', { class: 'btn', text: '⟳ Перевірити оновлення', on: { click: function () { checkUpdate(true); } } }));
     stack.appendChild(el('button', { class: 'btn', text: 'Закрити', on: { click: function () { closeForm(true); } } }));
     sh.appendChild(stack);
-    sh.appendChild(el('div', { class: 'meta', style: 'margin-top:12px;text-align:center', text: 'Облік ' + (S.appVersion || '1.4') }));
+    sh.appendChild(el('div', { class: 'meta', style: 'margin-top:12px;text-align:center', text: 'Облік ' + (S.appVersion || (WEBCFG && WEBCFG.version) || '1.5') }));
     $('modal').classList.add('show');
   }
 
@@ -1278,13 +1482,14 @@
 
   // ---- події ----
   $('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeForm(); });
-  $('fab').addEventListener('click', function () { openForm(null); });
+  $('fab').addEventListener('click', openAdd);
   $('refresh').addEventListener('click', function () { load(); if (reqTimer && S.store instanceof SheetsStore) S.store.processRequests().then(function (n) { if (n) toast('До екіпажу приєднано: ' + n); }).catch(function () {}); });
   $('menu').addEventListener('click', openMenu);
   // кнопка «Назад» Android: спершу закриває вікна
   window.__back = function () {
     if ($('dlg').classList.contains('show')) { $('dlgNo').click(); return true; }
     if ($('modal').classList.contains('show')) { closeForm(); return true; }
+    if (S.store && (S.tab === 'log' || S.tab === 'archive') && !$('menu').classList.contains('hidden')) { S.tab = 'drones'; render(); return true; }
     return false;
   };
 
