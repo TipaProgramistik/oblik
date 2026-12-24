@@ -4,5 +4,5 @@ window.OBLIK_WEB = {
   clientId: '528780140835-ri6ciuipi435jlkvrbqcpubo5ag4rvqd.apps.googleusercontent.com',
   apiKey: 'AIzaSyAwlUsW-JFtoqkHcF1azXSfDQfjOvGHus8',
   appId: '528780140835',
-  version: '1.5 (веб)'
+  version: '1.5.1 (веб)'
 };

@@ -192,6 +192,24 @@
     if (m.ok) w.res(m.data || {}); else { var e = new Error(m.error || 'Помилка'); e.code = m.code; w.rej(e); }
   };
 
+  // ---- щойно наданий дозвіл / щойно створена база ----
+  // Google інколи застосовує новий дозвіл не одразу: кілька хвилин може відповідати «потрібен вхід» (401) або «файл не знайдено» (404).
+  // У цей час не просимо входити ще раз і не забуваємо базу, а чекаємо й повторюємо. На телефоні лежить лише час, без токенів і пошти.
+  var FRESH_MS = 10 * 60 * 1000, WAITS = [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000, 30000];
+  function mark(k) { try { localStorage.setItem('oblik.' + k, String(Date.now())); } catch (e) {} }
+  function isFresh(k) { try { var d = Date.now() - Number(localStorage.getItem('oblik.' + k) || 0); return d >= 0 && d < FRESH_MS; } catch (e) { return false; } }
+  var newFiles = {};
+  function isNewFile(id) { return !!id && (Date.now() - (newFiles[id] || 0) < FRESH_MS || (id === getSheetId() && isFresh('created'))); }
+  function settle(i) {
+    if (i >= 1) {
+      var t = 'Google застосовує дозвіл. Нічого підтверджувати не треба, зачекайте до 2–3 хвилин…', lt = document.querySelector('#view .lt');
+      if (lt) { var sm = lt.querySelector('small') || lt.appendChild(el('small')); sm.textContent = t; } else toast(t);
+    }
+    // запасний вихід, якщо чекати не хочеться; коли Google відповість, база відкриється сама
+    if (i === 4 && getSheetId() && document.querySelector('#view .lt')) $('view').appendChild(el('div', { style: 'text-align:center' }, [el('button', { class: 'link', text: 'Увійти вручну', on: { click: function () { screenLogin(); } } })]));
+    return wait(WAITS[i]);
+  }
+
   var Auth = {
     token: null, exp: 0, email: '', emailP: null,
     valid: function () { return !!this.token && Date.now() < this.exp; },
@@ -200,6 +218,7 @@
       var self = this;
       return Bridge.call('auth', { interactive: !!interactive }).then(function (d) {
         self.token = d.token; self.exp = Date.now() + 50 * 60 * 1000;
+        if (interactive) mark('granted');
         if (self.email) return;
         self.emailP = fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + self.token } })
           .then(function (x) { return x.ok ? x.json() : {}; })
@@ -213,12 +232,22 @@
     ensure: function () {
       var self = this;
       if (self.valid()) return Promise.resolve(self.token);
-      return self.signIn(false).then(function () { return self.token; }, function (e) {
-        if (e.code === 'needLogin' || e.code === 'cancel') throw AuthNeeded();
-        throw e;
-      });
+      if (self.ensP) return self.ensP; // кілька запитів одночасно — одне оновлення
+      function quiet(i) {
+        return self.signIn(false).then(function () { return self.token; }, function (e) {
+          if (e.code === 'needLogin' && window.Native && isFresh('granted') && i < WAITS.length) return settle(i).then(function () { return self.valid() ? self.token : quiet(i + 1); });
+          if (e.code === 'needLogin' || e.code === 'cancel') throw AuthNeeded();
+          throw e;
+        });
+      }
+      function done() { self.ensP = null; }
+      self.ensP = quiet(0);
+      self.ensP.then(done, done);
+      return self.ensP;
     },
-    refresh: function () {
+    // bad — токен, який відхилив Google; якщо інший запит уже отримав новий, його не чіпаємо
+    refresh: function (bad) {
+      if (bad && this.token !== bad) return Promise.resolve();
       var t = this.token; this.token = null;
       return Bridge.call('clearToken', { token: t || '' }).catch(function () {});
     },
@@ -245,22 +274,28 @@
   // ===================== СХОВИЩЕ: Google Таблиця =====================
   var API = 'https://sheets.googleapis.com/v4/spreadsheets';
   function SheetsStore(id) { this.id = id; this.sheetIds = {}; }
-  SheetsStore.prototype.req = function (method, path, body, base, retried) {
-    var self = this;
+  SheetsStore.prototype.req = function (method, path, body, base, n) {
+    var self = this, used = ''; n = n || 0;
+    function again() { return self.req(method, path, body, base, n + 1); }
     return Auth.ensure().then(function (tok) {
+      used = tok;
       return fetch((base || API) + path, {
         method: method, cache: 'no-store',
         headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined
       }).catch(function () { throw new Error('Немає зв\'язку з мережею'); });
     }).then(function (r) {
-      if (r.status === 401 && !retried) return Auth.refresh().then(function () { return self.req(method, path, body, base, true); });
+      // Google відхилив запит (нічого не записано), тож повтор безпечний
+      if (r.status === 401 && isFresh('granted') && n < WAITS.length) return (n === 3 ? Auth.refresh(used) : Promise.resolve()).then(function () { return settle(n); }).then(again);
+      if (r.status === 401 && !n) return Auth.refresh(used).then(again);
       if (r.status === 401) throw AuthNeeded();
+      if (r.status === 404 && n < WAITS.length && isNewFile(self.id) && path.indexOf(self.id) >= 0) return settle(n).then(again);
       if (r.status === 204) return {};
       if (r.ok) return r.json();
       return r.json().catch(function () { return {}; }).then(function (j) {
         var msg = (j.error && j.error.message) || ('Помилка ' + r.status);
-        if (r.status === 403) msg = 'Немає прав на цю дію. Власник бази має надати вам роль «Редактор».';
+        if (r.status === 403 && /insufficient.*scope/i.test(msg)) { Auth.refresh(used); msg = 'Google не надав доступ до файлів програми. Увійдіть ще раз і дозвольте доступ до Google Диска.'; }
+        else if (r.status === 403) msg = 'Немає прав на цю дію. Власник бази має надати вам роль «Редактор».';
         if (r.status === 404) msg = 'Немає доступу до бази. Можливо, командир прибрав вас з екіпажу — попросіть ключ і приєднайтеся знову.';
         if (r.status === 429) msg = 'Забагато запитів, зачекайте хвилину.';
         var e = new Error(msg); e.status = r.status; throw e;
@@ -474,7 +509,7 @@
     var t = new SheetsStore('');
     return t.req('POST', '', { properties: { title: 'Облік — запити (' + crew + ')', locale: 'uk_UA', timeZone: 'Europe/Kiev' },
       sheets: [{ properties: { title: REQ_SHEET, gridProperties: { frozenRowCount: 1 } } }] })
-      .then(function (r) { t.id = r.spreadsheetId;
+      .then(function (r) { t.id = r.spreadsheetId; newFiles[t.id] = Date.now();
         return t.req('PUT', '/' + t.id + '/values/' + rng(REQ_SHEET, 'A1:E1') + '?valueInputOption=RAW', { values: [REQ_HEAD] }); })
       .then(function () { return t.req('POST', encodeURIComponent(t.id) + '/permissions', { type: 'anyone', role: 'writer', allowFileDiscovery: false }, DRIVE); })
       .then(function () { return t.id; });
@@ -523,6 +558,7 @@
     return tmp.req('POST', '', { properties: { title: 'Облік — ' + crew, locale: 'uk_UA', timeZone: 'Europe/Kiev' }, sheets: sheets })
       .then(function (r) {
         tmp.id = r.spreadsheetId;
+        newFiles[tmp.id] = Date.now(); setSheetId(tmp.id); mark('created'); // запам'ятовуємо одразу, щоб не створити другу базу
         var data = CATS.map(function (c) { return { range: "'" + SCHEMA[c].sheet + "'!A1", values: [headersFor(c)] }; })
           .concat([{ range: "'" + LOG_SHEET + "'!A1", values: [LOG_HEAD] }]);
         return tmp.req('POST', '/' + tmp.id + '/values:batchUpdate', { valueInputOption: 'RAW', data: data });
@@ -676,13 +712,14 @@
   function backend() { return S.store instanceof DemoStore ? S.store : Real; }
 
   // програма командира перевіряє нові запити, поки відкрита
-  var reqTimer = null;
+  var reqTimer = null, reqBusy = false;
   function watchRequests(on) {
     if (reqTimer) { clearInterval(reqTimer); reqTimer = null; }
     if (!on || !(S.store instanceof SheetsStore) || S.role !== 'commander') return;
     var run = function () {
-      if (document.hidden || !(S.store instanceof SheetsStore)) return;
-      S.store.processRequests().then(function (n) { if (n) toast('До екіпажу приєднано: ' + n); }).catch(function () {});
+      if (reqBusy || document.hidden || !(S.store instanceof SheetsStore)) return;
+      reqBusy = true;
+      S.store.processRequests().then(function (n) { if (n) toast('До екіпажу приєднано: ' + n); }).catch(function () {}).then(function () { reqBusy = false; });
     };
     run(); reqTimer = setInterval(run, 15000);
   }
@@ -827,7 +864,7 @@
   // ---- командир: вхід → назва → створити базу ----
   function screenCommander() {
     var v = $('view'); clear(v);
-    var signed = !!Auth.email && S.role !== 'crew';
+    var signed = !!Auth.email && S.role !== 'crew' && (S.store instanceof DemoStore || Auth.valid());
     var crew = el('input', { type: 'text', placeholder: 'Назва екіпажу (напр. «Екіпаж 3»)', maxlength: '40', autocomplete: 'off' });
     var mk = el('button', { class: 'btn pri', text: signed ? 'Створити базу' : 'Увійти через Google і створити базу' });
     mk.addEventListener('click', function () {
@@ -838,13 +875,18 @@
       var login = signed || demo ? Promise.resolve() : Auth.signIn(true);
       login.then(function () { return ask('Створити базу «Облік — ' + name + '» на Google Диску ' + (Auth.email || 'вашому') + '?', 'Створити'); }).then(function (ok) {
         if (!ok) return;
+        var had = getSheetId();
         var p = signed || !demo ? Promise.resolve() : (busyView('Вхід через Google…'), wait(1300).then(function () { Auth.email = 'komandyr@example.com'; }));
         p.then(function () {
           busyView('Створюю базу на вашому Google Диску…', 'Таблиця «Облік — ' + name + '»');
           return backend().createBase(name);
         }).then(function (key) {
           S.role = 'commander'; S.tab = 'drones'; screenKeyReady(key);
-        }).catch(function (e) { fail(e); screenCommander(); });
+        }).catch(function (e) {
+          // таблиця вже створена, але щось не завершилось — відкриваємо її, а не пропонуємо створити другу
+          if (!demo && getSheetId() && getSheetId() !== had) { toast('Базу створено, але ключ ще не готовий: ☰ → Кабінет командира → «Створити ключ»', true); return start(); }
+          toast(e.message || String(e), true); screenCommander();
+        });
       }).catch(function (e) { toast(e.message, true); });
     });
     v.appendChild(el('div', { class: 'card' }, [
@@ -950,10 +992,19 @@
       watchRequests(true);
     }).catch(function (e) {
       if (e.auth) return screenLogin();
-      toast(e.message, true);
-      if (e.status === 404) { setSheetId(''); S.store = null; }
-      screenWelcome();
+      screenNoBase(e);
     });
+  }
+
+  // база підключена, але зараз не відкрилась: не забуваємо її, даємо повторити
+  function screenNoBase(e) {
+    closeForm(true); setChrome(false); watchRequests(false);
+    var v = $('view'); clear(v);
+    v.appendChild(el('div', { class: 'card' }, [
+      el('h3', { text: 'База зараз не відкрилась' }), el('p', { text: e.message || String(e) }),
+      el('div', { class: 'stack' }, [el('button', { class: 'btn pri', text: 'Спробувати ще раз', on: { click: function () { start(); } } })]),
+      el('button', { class: 'link', style: 'display:block', text: 'Підключити іншу базу', on: { click: function () { S.store = null; screenWelcome(); } } })
+    ]));
   }
 
   function load() {
@@ -1357,7 +1408,7 @@
     stack.appendChild(el('button', { class: 'btn', text: '⟳ Перевірити оновлення', on: { click: function () { checkUpdate(true); } } }));
     stack.appendChild(el('button', { class: 'btn', text: 'Закрити', on: { click: function () { closeForm(true); } } }));
     sh.appendChild(stack);
-    sh.appendChild(el('div', { class: 'meta', style: 'margin-top:12px;text-align:center', text: 'Облік ' + (S.appVersion || (WEBCFG && WEBCFG.version) || '1.5') }));
+    sh.appendChild(el('div', { class: 'meta', style: 'margin-top:12px;text-align:center', text: 'Облік ' + (S.appVersion || (WEBCFG && WEBCFG.version) || '1.5.1') }));
     $('modal').classList.add('show');
   }
 
